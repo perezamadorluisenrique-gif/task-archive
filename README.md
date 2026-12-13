@@ -2,6 +2,8 @@
 
 Moves completed tasks, with their sub-items, into an archive section or note.
 
+**Interface languages:** English, 简体中文, 日本語, 한국어, Español, Deutsch, Français, Português (Brasil) and Русский, following Obsidian's language setting. A translation that reads wrong? [Open an issue](https://github.com/perezamadorluisenrique-gif/task-archive/issues/new/choose) with the text and what it should say.
+
 ## What it does
 
 Run **Archive completed tasks** (command palette, or right-click a note in the
