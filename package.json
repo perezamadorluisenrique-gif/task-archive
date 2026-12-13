@@ -1,6 +1,6 @@
 {
   "name": "task-archive",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Task Archive for Obsidian - Moves completed tasks, with their sub-items, into an archive section or note.",
   "main": "main.js",
   "scripts": {

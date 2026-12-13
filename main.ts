@@ -4,6 +4,7 @@ import type { SettingDefinitionItem } from 'obsidian';
 import { applyChanges, findCompleted, inArchive, planFor, planInsertion, planRemoval, splitLines, taskAround } from './src/archive.ts';
 import type { ArchiveOptions, Block, Change } from './src/archive.ts';
 import { moreDefinitions, renderMore } from './src/more-link.ts';
+import { t } from './src/i18n.ts';
 
 /** The part of moment this plugin uses, typed here: the directory's review has no types for `moment`. */
 interface Day {
@@ -36,27 +37,25 @@ const DEFAULT_SETTINGS: TaskArchiveSettings = {
   archiveNote: '',
 };
 
-const LEVELS = { '1': 'Heading 1', '2': 'Heading 2', '3': 'Heading 3', '4': 'Heading 4' };
+const LEVELS = {
+  '1': t('setting.headingLevel.option', { level: 1 }),
+  '2': t('setting.headingLevel.option', { level: 2 }),
+  '3': t('setting.headingLevel.option', { level: 3 }),
+  '4': t('setting.headingLevel.option', { level: 4 }),
+};
 
 /** Names and descriptions shared by the 1.13+ declarative tab and the older `display()`. */
 const TEXT = {
-  doneMarkers: { name: 'Finished markers', desc: 'Checkbox characters that mean finished, without spaces. For example xX- also archives [-].' },
-  includeNested: {
-    name: 'Archive finished sub-tasks of open tasks',
-    desc: 'Off: a finished task inside an unfinished one stays until its parent is finished too.',
-  },
-  archiveNote: {
-    name: 'Archive note',
-    desc: 'Path of a note that receives the tasks, such as Archive/Tasks.md. Created if missing. Leave empty to archive inside the same note.',
-  },
-  heading: { name: 'Archive heading', desc: 'The tasks go at the end of this section, created at the end of the note if missing.' },
-  headingLevel: { name: 'Heading level', desc: 'Level of the archive heading.' },
-  groupByDate: { name: 'Group by date', desc: 'Put the tasks under a smaller heading with today’s date, reused when you archive again the same day.' },
-  dateFormat: { name: 'Date format', desc: 'For the date heading, for example YYYY-MM-DD.' },
+  doneMarkers: { name: t('setting.doneMarkers.name'), desc: t('setting.doneMarkers.desc') },
+  includeNested: { name: t('setting.includeNested.name'), desc: t('setting.includeNested.desc') },
+  archiveNote: { name: t('setting.archiveNote.name'), desc: t('setting.archiveNote.desc') },
+  heading: { name: t('setting.heading.name'), desc: t('setting.heading.desc') },
+  headingLevel: { name: t('setting.headingLevel.name'), desc: t('setting.headingLevel.desc') },
+  groupByDate: { name: t('setting.groupByDate.name'), desc: t('setting.groupByDate.desc') },
+  dateFormat: { name: t('setting.dateFormat.name'), desc: t('setting.dateFormat.desc') },
 };
 
-const CHANGED = (other: string | null) =>
-  `The note changed while archiving. Nothing was removed from it${other ? `, but the tasks were already copied to “${other}”` : ''}; check for duplicates and run the command again.`;
+const CHANGED = (other: string | null) => (other ? t('notice.changedCopied', { note: other }) : t('notice.changed'));
 
 type Key = keyof TaskArchiveSettings;
 
@@ -69,13 +68,13 @@ export default class TaskArchivePlugin extends Plugin {
 
     this.addCommand({
       id: 'archive-completed',
-      name: 'Archive completed tasks',
+      name: t('command.archiveCompleted'),
       icon: 'archive',
       callback: () => void this.fromActive('completed'),
     });
     this.addCommand({
       id: 'archive-task',
-      name: 'Archive the current task',
+      name: t('command.archiveTask'),
       icon: 'square-check',
       editorCallback: (editor: Editor, view) => void this.archive(view.file, editor, 'task'),
     });
@@ -83,7 +82,7 @@ export default class TaskArchivePlugin extends Plugin {
     this.registerEvent(
       this.app.workspace.on('file-menu', (menu, file) => {
         if (!(file instanceof TFile) || file.extension !== 'md') return;
-        menu.addItem((item) => item.setTitle('Archive completed tasks').setIcon('archive').onClick(() => void this.archive(file, null, 'completed')));
+        menu.addItem((item) => item.setTitle(t('command.archiveCompleted')).setIcon('archive').onClick(() => void this.archive(file, null, 'completed')));
       }),
     );
   }
@@ -117,7 +116,7 @@ export default class TaskArchivePlugin extends Plugin {
   private fromActive(what: 'completed' | 'task') {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (!view?.file) {
-      new Notice('Open a note first.');
+      new Notice(t('notice.openNote'));
       return;
     }
     return this.archive(view.file, view.getMode() === 'source' ? view.editor : null, what);
@@ -136,11 +135,11 @@ export default class TaskArchivePlugin extends Plugin {
         const block = taskAround(lines, at);
         found = block ? [block] : [];
         if (!block) {
-          new Notice('Click inside a task first.');
+          new Notice(t('notice.clickTask'));
           return;
         }
         if (inArchive(lines, block.start, opts)) {
-          new Notice('That task is already in the archive.');
+          new Notice(t('notice.alreadyArchived'));
           return;
         }
       } else {
@@ -153,7 +152,7 @@ export default class TaskArchivePlugin extends Plugin {
         found = findCompleted(lines, opts, from, to);
       }
       if (found.length === 0) {
-        new Notice(editor?.somethingSelected() ? 'No completed tasks in the selection.' : 'No completed tasks to archive.');
+        new Notice(editor?.somethingSelected() ? t('notice.noneSelected') : t('notice.noneToArchive'));
         return;
       }
 
@@ -193,10 +192,10 @@ export default class TaskArchivePlugin extends Plugin {
           return;
         }
       }
-      new Notice(`Archived ${found.length} ${found.length === 1 ? 'task' : 'tasks'}${other ? ` to “${other}”` : ''}.`);
+      new Notice(other ? t('notice.archivedTo', { count: found.length, note: other }) : t('notice.archived', { count: found.length }));
     } catch (e) {
       console.error('plugin:task-archive', e);
-      new Notice('Could not archive the tasks. Nothing was removed.');
+      new Notice(t('notice.failed'));
     }
   }
 
@@ -236,7 +235,7 @@ class TaskArchiveSettingTab extends PluginSettingTab {
     return [
       {
         type: 'group',
-        heading: 'Which tasks',
+        heading: t('setting.whichTasks'),
         items: [
           { ...TEXT.doneMarkers, control: { type: 'text', key: 'doneMarkers', placeholder: 'xX', defaultValue: d.doneMarkers } },
           { ...TEXT.includeNested, control: { type: 'toggle', key: 'includeNested', defaultValue: d.includeNested } },
@@ -244,7 +243,7 @@ class TaskArchiveSettingTab extends PluginSettingTab {
       },
       {
         type: 'group',
-        heading: 'Where they go',
+        heading: t('setting.whereTheyGo'),
         items: [
           { ...TEXT.archiveNote, control: { type: 'text', key: 'archiveNote', placeholder: 'Archive/Tasks.md', defaultValue: '' } },
           { ...TEXT.heading, control: { type: 'text', key: 'heading', placeholder: 'Archive', defaultValue: d.heading } },
@@ -281,10 +280,10 @@ class TaskArchiveSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     const s = this.plugin.settings;
     containerEl.empty();
-    new Setting(containerEl).setName('Which tasks').setHeading();
+    new Setting(containerEl).setName(t('setting.whichTasks')).setHeading();
     this.text('doneMarkers');
     this.toggle('includeNested');
-    new Setting(containerEl).setName('Where they go').setHeading();
+    new Setting(containerEl).setName(t('setting.whereTheyGo')).setHeading();
     this.text('archiveNote');
     this.text('heading');
     new Setting(containerEl)
